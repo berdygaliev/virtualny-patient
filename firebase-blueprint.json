@@ -1,0 +1,183 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII public profile and role assignment for a student or teacher.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "role": { "type": "string", "enum": ["student", "teacher"] },
+        "groupName": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "groupName", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII record for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "createdAt"]
+    },
+    "TeacherAllowlist": {
+      "title": "TeacherAllowlist",
+      "description": "Trusted allowlist document granting teacher privileges to a specific UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "ClinicalCase": {
+      "title": "ClinicalCase",
+      "description": "AI-generated and teacher-curated clinical simulation case with virtual patient persona and diagnostic findings.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherName": { "type": "string", "maxLength": 120 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "specialty": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "difficulty": { "type": "string", "enum": ["basic", "intermediate", "advanced"] },
+        "isPublished": { "type": "boolean" },
+        "timeLimitMinutes": { "type": "integer" },
+        "patientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "patientAge": { "type": "integer" },
+        "patientGender": { "type": "string", "enum": ["male", "female"] },
+        "avatarKey": { "type": "string", "maxLength": 64 },
+        "communicationStyle": { "type": "string", "maxLength": 120 },
+        "communicationTone": { "type": "string", "maxLength": 120 },
+        "personalityTraits": { "type": "string", "maxLength": 500 },
+        "chiefComplaintBrief": { "type": "string", "maxLength": 500 },
+        "patientBackstory": { "type": "string", "maxLength": 4000 },
+        "anamnesisHiddenDetails": { "type": "string", "maxLength": 4000 },
+        "vitalSigns": { "type": "object" },
+        "physicalExams": { "type": "array" },
+        "labTests": { "type": "array" },
+        "instrumentalTests": { "type": "array" },
+        "correctDiagnosis": { "type": "string", "maxLength": 400 },
+        "differentialDiagnoses": { "type": "array" },
+        "correctTreatment": { "type": "string", "maxLength": 3000 },
+        "evaluationRubric": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "teacherId", "teacherName", "title", "specialty", "difficulty",
+        "isPublished", "timeLimitMinutes", "patientName", "patientAge", "patientGender",
+        "avatarKey", "communicationStyle", "communicationTone", "personalityTraits",
+        "chiefComplaintBrief", "patientBackstory", "anamnesisHiddenDetails",
+        "vitalSigns", "physicalExams", "labTests", "instrumentalTests",
+        "correctDiagnosis", "differentialDiagnoses", "correctTreatment",
+        "evaluationRubric", "createdAt", "updatedAt"
+      ]
+    },
+    "SimulationAttempt": {
+      "title": "SimulationAttempt",
+      "description": "A student simulation run with selected tests, diagnosis, treatment, and AI rubric evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "caseTitle": { "type": "string", "maxLength": 200 },
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "studentGroup": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "timed_out"] },
+        "timeLimitMinutes": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "studentSummaryNotes": { "type": "string", "maxLength": 4000 },
+        "orderedPhysicalExams": { "type": "array" },
+        "orderedLabTests": { "type": "array" },
+        "orderedInstrumentalTests": { "type": "array" },
+        "submittedDiagnosis": { "type": "object" },
+        "submittedTreatment": { "type": "object" },
+        "messagesCount": { "type": "integer" },
+        "actionsCount": { "type": "integer" },
+        "evaluation": { "type": "object" },
+        "startedAt": { "type": "string", "format": "date-time" },
+        "completedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "caseId", "caseTitle", "teacherId", "studentId", "studentName",
+        "studentGroup", "status", "timeLimitMinutes", "durationSeconds",
+        "studentSummaryNotes", "orderedPhysicalExams", "orderedLabTests",
+        "orderedInstrumentalTests", "submittedDiagnosis", "submittedTreatment",
+        "messagesCount", "actionsCount", "startedAt", "updatedAt"
+      ]
+    },
+    "AttemptMessage": {
+      "title": "AttemptMessage",
+      "description": "Chat message between student and virtual patient within an attempt.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attemptId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sender": { "type": "string", "enum": ["student", "patient"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "elapsedSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "attemptId", "studentId", "teacherId", "sender", "text", "elapsedSeconds", "createdAt"]
+    },
+    "AttemptAction": {
+      "title": "AttemptAction",
+      "description": "Detailed audit log event of a student action during a simulation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "attemptId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "studentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teacherId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actionType": { "type": "string", "enum": ["chat_question", "patient_reply", "anamnesis_note", "physical_exam", "lab_test", "instrumental_test", "diagnosis_draft", "treatment_draft", "case_submitted", "timer_expired"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "detail": { "type": "string", "maxLength": 4000 },
+        "elapsedSeconds": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "attemptId", "studentId", "teacherId", "actionType", "title", "detail", "elapsedSeconds", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/userProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public non-PII user profiles and roles."
+    },
+    "/usersPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Owner/Admin-only private user email records."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/TeacherAllowlist" },
+      "description": "Admin-managed allowlist of verified teachers."
+    },
+    "/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/ClinicalCase" },
+      "description": "Clinical simulation cases authored by teachers."
+    },
+    "/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/SimulationAttempt" },
+      "description": "Student simulation runs and AI evaluations."
+    },
+    "/attempts/{attemptId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AttemptMessage" },
+      "description": "Chat transcript messages for a simulation attempt."
+    },
+    "/attempts/{attemptId}/actions/{actionId}": {
+      "schema": { "$ref": "#/entities/AttemptAction" },
+      "description": "Chronological action log for detailed teacher inspection."
+    }
+  }
+}

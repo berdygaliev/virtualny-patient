@@ -1,0 +1,6 @@
+{
+  "name": "ClinSim — Виртуальный пациент",
+  "description": "Клинический симулятор для обучения студентов-медиков: виртуальный пациент на базе ИИ с настраиваемым характером, таймером и пошаговой оценкой действий.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,343 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'berdygaliev.a@kaznmu.kz';
+    }
+
+    function isTeacher() {
+      return isBootstrapAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid))
+      );
+    }
+
+    // Validation Helpers
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'groupName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'role', 'groupName', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['student', 'teacher']
+        && data.groupName is string && data.groupName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeacherAllowlist(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.grantedBy is string && data.grantedBy.size() >= 1 && data.grantedBy.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClinicalCase(data) {
+      return data.keys().hasAll([
+          'id', 'teacherId', 'teacherName', 'title', 'specialty', 'difficulty',
+          'isPublished', 'timeLimitMinutes', 'patientName', 'patientAge', 'patientGender',
+          'avatarKey', 'communicationStyle', 'communicationTone', 'personalityTraits',
+          'chiefComplaintBrief', 'patientBackstory', 'anamnesisHiddenDetails',
+          'vitalSigns', 'physicalExams', 'labTests', 'instrumentalTests',
+          'correctDiagnosis', 'differentialDiagnoses', 'correctTreatment',
+          'evaluationRubric', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'teacherId', 'teacherName', 'title', 'specialty', 'difficulty',
+          'isPublished', 'timeLimitMinutes', 'patientName', 'patientAge', 'patientGender',
+          'avatarKey', 'communicationStyle', 'communicationTone', 'personalityTraits',
+          'chiefComplaintBrief', 'patientBackstory', 'anamnesisHiddenDetails',
+          'vitalSigns', 'physicalExams', 'labTests', 'instrumentalTests',
+          'correctDiagnosis', 'differentialDiagnoses', 'correctTreatment',
+          'evaluationRubric', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.teacherId)
+        && data.teacherName is string && data.teacherName.size() >= 1 && data.teacherName.size() <= 120
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 200
+        && data.specialty is string && data.specialty.size() >= 2 && data.specialty.size() <= 100
+        && data.difficulty in ['basic', 'intermediate', 'advanced']
+        && data.isPublished is bool
+        && data.timeLimitMinutes is int && data.timeLimitMinutes >= 0 && data.timeLimitMinutes <= 180
+        && data.patientName is string && data.patientName.size() >= 1 && data.patientName.size() <= 120
+        && data.patientAge is int && data.patientAge >= 0 && data.patientAge <= 120
+        && data.patientGender in ['male', 'female']
+        && data.avatarKey is string && data.avatarKey.size() <= 64
+        && data.communicationStyle is string && data.communicationStyle.size() <= 120
+        && data.communicationTone is string && data.communicationTone.size() <= 120
+        && data.personalityTraits is string && data.personalityTraits.size() <= 500
+        && data.chiefComplaintBrief is string && data.chiefComplaintBrief.size() <= 500
+        && data.patientBackstory is string && data.patientBackstory.size() <= 4000
+        && data.anamnesisHiddenDetails is string && data.anamnesisHiddenDetails.size() <= 4000
+        && data.vitalSigns is map
+        && data.physicalExams is list && data.physicalExams.size() <= 30
+        && data.labTests is list && data.labTests.size() <= 40
+        && data.instrumentalTests is list && data.instrumentalTests.size() <= 30
+        && data.correctDiagnosis is string && data.correctDiagnosis.size() <= 400
+        && data.differentialDiagnoses is list && data.differentialDiagnoses.size() <= 15
+        && data.correctTreatment is string && data.correctTreatment.size() <= 3000
+        && data.evaluationRubric is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttempt(data) {
+      return data.keys().hasAll([
+          'id', 'caseId', 'caseTitle', 'teacherId', 'studentId', 'studentName',
+          'studentGroup', 'status', 'timeLimitMinutes', 'durationSeconds',
+          'studentSummaryNotes', 'orderedPhysicalExams', 'orderedLabTests',
+          'orderedInstrumentalTests', 'submittedDiagnosis', 'submittedTreatment',
+          'messagesCount', 'actionsCount', 'startedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'caseId', 'caseTitle', 'teacherId', 'studentId', 'studentName',
+          'studentGroup', 'status', 'timeLimitMinutes', 'durationSeconds',
+          'studentSummaryNotes', 'orderedPhysicalExams', 'orderedLabTests',
+          'orderedInstrumentalTests', 'submittedDiagnosis', 'submittedTreatment',
+          'messagesCount', 'actionsCount', 'evaluation', 'startedAt', 'completedAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.caseId)
+        && data.caseTitle is string && data.caseTitle.size() >= 1 && data.caseTitle.size() <= 200
+        && isValidId(data.teacherId)
+        && isValidId(data.studentId)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.studentGroup is string && data.studentGroup.size() <= 80
+        && data.status in ['in_progress', 'completed', 'timed_out']
+        && data.timeLimitMinutes is int && data.timeLimitMinutes >= 0 && data.timeLimitMinutes <= 180
+        && data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400
+        && data.studentSummaryNotes is string && data.studentSummaryNotes.size() <= 4000
+        && data.orderedPhysicalExams is list && data.orderedPhysicalExams.size() <= 30
+        && data.orderedLabTests is list && data.orderedLabTests.size() <= 40
+        && data.orderedInstrumentalTests is list && data.orderedInstrumentalTests.size() <= 30
+        && data.submittedDiagnosis is map
+        && data.submittedTreatment is map
+        && data.messagesCount is int && data.messagesCount >= 0 && data.messagesCount <= 500
+        && data.actionsCount is int && data.actionsCount >= 0 && data.actionsCount <= 1000
+        && (!data.keys().hasAny(['evaluation']) || data.evaluation is map)
+        && data.startedAt is timestamp
+        && (!data.keys().hasAny(['completedAt']) || data.completedAt is timestamp)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAttemptMessage(data) {
+      return data.keys().hasAll(['id', 'attemptId', 'studentId', 'teacherId', 'sender', 'text', 'elapsedSeconds', 'createdAt'])
+        && data.keys().hasOnly(['id', 'attemptId', 'studentId', 'teacherId', 'sender', 'text', 'elapsedSeconds', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.attemptId)
+        && isValidId(data.studentId)
+        && isValidId(data.teacherId)
+        && data.sender in ['student', 'patient']
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 4000
+        && data.elapsedSeconds is int && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 86400
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAttemptAction(data) {
+      return data.keys().hasAll(['id', 'attemptId', 'studentId', 'teacherId', 'actionType', 'title', 'detail', 'elapsedSeconds', 'createdAt'])
+        && data.keys().hasOnly(['id', 'attemptId', 'studentId', 'teacherId', 'actionType', 'title', 'detail', 'elapsedSeconds', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.attemptId)
+        && isValidId(data.studentId)
+        && isValidId(data.teacherId)
+        && data.actionType in ['chat_question', 'patient_reply', 'anamnesis_note', 'physical_exam', 'lab_test', 'instrumental_test', 'diagnosis_draft', 'treatment_draft', 'case_submitted', 'timer_expired']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 240
+        && data.detail is string && data.detail.size() <= 4000
+        && data.elapsedSeconds is int && data.elapsedSeconds >= 0 && data.elapsedSeconds <= 86400
+        && data.createdAt is timestamp;
+    }
+
+    // 1. Public Non-PII User Profiles
+    match /userProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isTeacher());
+      allow list: if isBootstrapAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'student' || isBootstrapAdmin());
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isBootstrapAdmin() ||
+          (
+            request.auth.uid == userId
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'groupName', 'updatedAt'])
+          )
+        );
+    }
+
+    // 2. Isolated Private PII
+    match /usersPrivate/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isBootstrapAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserPrivate(incoming())
+        && incoming().uid == userId
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update: if false;
+    }
+
+    // 3. Verified Teachers Allowlist (Bootstrap Admin Only)
+    match /teachers/{teacherId} {
+      allow get: if isSignedIn() && isValidId(teacherId) && (request.auth.uid == teacherId || isBootstrapAdmin());
+      allow list: if isBootstrapAdmin();
+      allow create: if isBootstrapAdmin()
+        && isValidId(teacherId)
+        && isValidTeacherAllowlist(incoming())
+        && incoming().uid == teacherId
+        && incoming().createdAt == request.time;
+      allow delete: if isBootstrapAdmin() && isValidId(teacherId);
+    }
+
+    // 4. Clinical Simulation Cases
+    match /cases/{caseId} {
+      allow get: if isSignedIn() && isValidId(caseId) && (existing().isPublished == true || existing().teacherId == request.auth.uid || isTeacher());
+      allow list: if isSignedIn() && (resource.data.isPublished == true || resource.data.teacherId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isTeacher()
+        && isValidId(caseId)
+        && isValidClinicalCase(incoming())
+        && incoming().id == caseId
+        && incoming().teacherId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isTeacher()
+        && isValidId(caseId)
+        && isValidClinicalCase(incoming())
+        && (existing().teacherId == request.auth.uid || isBootstrapAdmin())
+        && incoming().id == existing().id
+        && incoming().teacherId == existing().teacherId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isTeacher() && isValidId(caseId) && (existing().teacherId == request.auth.uid || isBootstrapAdmin());
+    }
+
+    // 5. Simulation Attempts
+    match /attempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (existing().studentId == request.auth.uid || existing().teacherId == request.auth.uid || isBootstrapAdmin());
+      allow list: if isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidAttempt(incoming())
+        && incoming().id == attemptId
+        && incoming().studentId == request.auth.uid
+        && incoming().status == 'in_progress'
+        && incoming().startedAt == request.time
+        && incoming().updatedAt == request.time
+        && !incoming().keys().hasAny(['evaluation', 'completedAt'])
+        && exists(/databases/$(database)/documents/cases/$(incoming().caseId))
+        && get(/databases/$(database)/documents/cases/$(incoming().caseId)).data.teacherId == incoming().teacherId;
+      allow update: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidAttempt(incoming())
+        && existing().studentId == request.auth.uid
+        && existing().status == 'in_progress'
+        && incoming().id == existing().id
+        && incoming().caseId == existing().caseId
+        && incoming().teacherId == existing().teacherId
+        && incoming().studentId == existing().studentId
+        && incoming().startedAt == existing().startedAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            incoming().status == 'in_progress'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'durationSeconds', 'studentSummaryNotes', 'orderedPhysicalExams',
+              'orderedLabTests', 'orderedInstrumentalTests', 'submittedDiagnosis',
+              'submittedTreatment', 'messagesCount', 'actionsCount', 'updatedAt'
+            ])
+          ) ||
+          (
+            incoming().status in ['completed', 'timed_out']
+            && incoming().keys().hasAll(['completedAt', 'evaluation'])
+            && incoming().completedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'durationSeconds', 'studentSummaryNotes', 'orderedPhysicalExams',
+              'orderedLabTests', 'orderedInstrumentalTests', 'submittedDiagnosis',
+              'submittedTreatment', 'messagesCount', 'actionsCount', 'evaluation',
+              'completedAt', 'updatedAt'
+            ])
+          )
+        );
+    }
+
+    // 6. Attempt Chat Messages Subcollection
+    match /attempts/{attemptId}/messages/{messageId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && isValidId(messageId) && (existing().studentId == request.auth.uid || existing().teacherId == request.auth.uid || isBootstrapAdmin());
+      allow list: if isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidId(messageId)
+        && isValidAttemptMessage(incoming())
+        && incoming().id == messageId
+        && incoming().attemptId == attemptId
+        && incoming().studentId == request.auth.uid
+        && incoming().createdAt == request.time
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.studentId == request.auth.uid
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.teacherId == incoming().teacherId
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'in_progress';
+    }
+
+    // 7. Attempt Detailed Action Audit Trail Subcollection
+    match /attempts/{attemptId}/actions/{actionId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && isValidId(actionId) && (existing().studentId == request.auth.uid || existing().teacherId == request.auth.uid || isBootstrapAdmin());
+      allow list: if isSignedIn() && (resource.data.studentId == request.auth.uid || resource.data.teacherId == request.auth.uid || isBootstrapAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(attemptId)
+        && isValidId(actionId)
+        && isValidAttemptAction(incoming())
+        && incoming().id == actionId
+        && incoming().attemptId == attemptId
+        && incoming().studentId == request.auth.uid
+        && incoming().createdAt == request.time
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.studentId == request.auth.uid
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.teacherId == incoming().teacherId
+        && get(/databases/$(database)/documents/attempts/$(attemptId)).data.status == 'in_progress';
+    }
+  }
+}
